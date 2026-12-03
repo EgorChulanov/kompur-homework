@@ -64,6 +64,28 @@ def chart_plan(rows):
     return fig
 
 
+def chart_mix(rows):
+    fig, ax = plt.subplots(figsize=(7.1, 3.35))
+    fig.subplots_adjust(left=.35, right=.985, bottom=.17, top=.87)
+    y = np.arange(len(ITEMS))
+    for j, (label, color, hatch) in enumerate([("Правило кругового приёма", "#b3c4cf", "//"),
+                                              ("Целый оптимум", BLUE, "")]):
+        subset = [r for r in rows if r["Вариант"] == label]
+        if len(subset) != 6:
+            raise ValueError(f"Для варианта «{label}» нужны обе точки и три декады.")
+        values = [sum(float(r[f"Набор {i}"]) for r in subset) for i in range(1, len(ITEMS)+1)]
+        bars = ax.barh(y + (j-.5)*.37, values, height=.33, color=color, hatch=hatch,
+                       linewidth=.45, edgecolor="#324d57", label=label)
+        ax.bar_label(bars, labels=[str(round(v)) for v in values], padding=3, fontsize=9.6)
+    ax.set_yticks(y, ITEMS, fontsize=10.6)
+    ax.invert_yaxis()
+    ax.margins(x=.12)
+    ax.set_xlabel("Наборов за декабрь, шт.")
+    ax.grid(axis="x", color="#e1e4e6", lw=.65)
+    ax.legend(loc="lower center", bbox_to_anchor=(.43, 1.01), ncol=2, frameon=False, fontsize=10)
+    return fig
+
+
 def chart_resources(rows):
     lookup = {row["Ресурс"]: row for row in rows}
     fig, ax = plt.subplots(figsize=(7.1, 3.6))
@@ -161,7 +183,8 @@ def main():
                          "axes.spines.left": False, "axes.spines.bottom": False,
                          "axes.labelcolor": "#171717", "xtick.major.size": 0, "ytick.major.size": 0,
                          "axes.axisbelow": True, "savefig.facecolor": "white"})
-    charts = [("plan", "plan.csv", chart_plan), ("capacity", "resources.csv", chart_resources),
+    charts = [("plan", "plan.csv", chart_plan), ("mix", "plan.csv", chart_mix),
+              ("capacity", "resources.csv", chart_resources),
               ("sensitivity", "scenarios.csv", chart_sensitivity), ("butter", "butter.csv", chart_butter)]
     for name, file_name, draw in charts:
         fig = draw(read_rows(args.results, file_name))
