@@ -11,6 +11,30 @@ from openpyxl import load_workbook
 from solve_bakery import X, J, T, I, STORE, build_model, load_inputs, solve, verify, write_csv
 
 
+# Строки 5–14 книги. Первое название используют открытые данные и выходные CSV,
+# второе, если есть, взято из расчётной книги с полной номенклатурой.
+RECIPE_LABELS = [
+    ("Мука", "Мука пшеничная в/с"),
+    ("Сливочное масло", "Масло сливочное 82,5%"),
+    ("Тростниковый сахар", "Сахар тростниковый"),
+    ("Мёд",), ("Желток", "Желток яичный"), ("Имбирь молотый",),
+    ("Корица", "Корица молотая"), ("Мускатный орех", "Мускатный орех молотый"),
+    ("Сода",), ("Соль",),
+]
+
+
+def read_recipe_labels(path):
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        labels = book["Данные"].iter_rows(min_row=5, max_row=14, max_col=1, values_only=True)
+        for index, (row, aliases) in enumerate(zip(labels, RECIPE_LABELS, strict=True), start=5):
+            if row[0] not in aliases:
+                raise ValueError(f"В ячейке A{index} ожидалось «{aliases[0]}», получено «{row[0]}».")
+    finally:
+        book.close()
+    return [aliases[0] for aliases in RECIPE_LABELS]
+
+
 def supplies(data, whole_solution):
     sets = whole_solution.x[:X].reshape(T, J, I).sum(axis=(0, 1))
     items = data["items"]
@@ -50,9 +74,7 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     data = load_inputs(args.workbook)
-    book = load_workbook(args.workbook, read_only=True, data_only=True)
-    names = [row[0].value for row in book["Данные"].iter_rows(min_row=5, max_row=14, max_col=1)]
-    book.close()
+    names = read_recipe_labels(args.workbook)
     with args.quotes.open(encoding="utf-8-sig", newline="") as src:
         quotes = list(csv.DictReader(src, delimiter=";"))
     quote_by_name = {}
