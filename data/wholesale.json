@@ -301,6 +301,26 @@
     "min_order_rub": 8374,
     "note": "Самостоятельный артикул. Цена при иной кратности и ассортименте."
   },
+  "energy_reference": {
+    "operator": "АО «Мосэнергосбыт»",
+    "region": "город Москва",
+    "period": "2026-10",
+    "accessed": "2026-12-06",
+    "price_category": 1,
+    "maximum_kw": "<670",
+    "voltage": "НН 0,4 кВ",
+    "scope": "Полная одноставочная предельная нерегулируемая цена без НДС",
+    "price_per_kwh_rub_ex_vat": 9.98601,
+    "kwh_per_cycle": 3,
+    "kwh_per_cycle_basis": "Технологическое допущение для данной печи",
+    "price_sources": [
+      "https://ess-energy.ru/tarify/moskva",
+      "https://time2save.ru/tarify-na-elektroenergiu-dla-malih-predpriyatiy-i-ip"
+    ],
+    "network_component_rub_per_kwh": 5.07083,
+    "network_component_source": "https://www.mos.ru/upload/documents/files/5014/ProtokolDPR-P-2612-3_25.pdf#page=25",
+    "qualification": "Обе отраслевые публикации воспроизводят данные одного гарантирующего поставщика. Региональный регулятор подтверждает размер сетевой составляющей. Расчёт проверяет влияние одного параметра до НДС. Сумма декабрьского счёта зависит от договора, режима налогообложения и фактического потребления."
+  },
   "packaging": [
     {
       "id": "bag",

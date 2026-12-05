@@ -110,6 +110,34 @@ def compare_practical_inputs(data, pack):
     return results
 
 
+def compare_energy_price(data, pack, quotes, practical):
+    """Цена кВт⋅ч меняется при прежних расходе электроэнергии и числе листов на загрузку."""
+    reference = quotes["energy_reference"]
+    paper = next(r["unit_price"] for r in quotes["packaging"] if r["id"] == "parchment")
+    tariff = reference["price_per_kwh_rub_ex_vat"]
+    cycle_price = data["process"][1] * paper + reference["kwh_per_cycle"] * tariff
+    results = {}
+    for label, labour, old_case in [
+        ("Тариф октября", data["process"][5], "Базовый пилот"),
+        ("Тариф октября и ручная формовка", 0.9, "Ручная формовка 0,9 мин/шт."),
+    ]:
+        inputs = {**data, "process": data["process"].copy()}
+        inputs["process"][3] = cycle_price
+        inputs["process"][5] = labour
+        model = build_model(inputs, {})
+        old = practical[old_case]
+        fixed_x = np.r_[np.array(old["by_branch"]).ravel(), old["q"], old["stock"]]
+        verify(model, fixed_x, model.costs @ fixed_x)
+        fixed = summary(model, fixed_x)
+        x = packaged(model, pack, model.costs[STORE - 1])
+        optimum = summary(model, x)
+        optimum.update(tariff=tariff, cycle_price=cycle_price, forming_minutes=labour,
+                       fixed_plan=old_case, fixed_economic=fixed["economic"],
+                       fixed_change=fixed["economic"] - old["economic"])
+        results[label] = optimum
+    return results
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workbook",type=Path)
@@ -132,6 +160,21 @@ def main():
     m=build_model(data,{})
     pack=next(r['inner_pack_mass_kg'] for r in quotes['rows'] if r['id']=='butter')
     practical = compare_practical_inputs(data, pack)
+    energy = {}
+    if "energy_reference" in quotes:
+        energy = compare_energy_price(data, pack, quotes, practical)
+    else:
+        print("В выбранном реестре отсутствует цена электроэнергии для дополнительного сценария.")
+    energy_headers = ["Сценарий", "Тариф без НДС, руб./кВт⋅ч", "Стоимость цикла, руб.",
+                      "Формовка, мин/шт.", "Исходный план", "При прежнем плане, руб.",
+                      "Изменение только расходов прежнего плана, руб.", "После оптимизации, руб.",
+                      "Наборы", "Фигурки"] + [f"Набор {i+1}, шт." for i in range(I)]
+    energy_headers += [f"Закупки масла {t+1}, кг" for t in range(T)] + [f"Циклы {t+1}" for t in range(T)]
+    energy_rows = [[label, r["tariff"], r["cycle_price"], r["forming_minutes"], r["fixed_plan"],
+                    r["fixed_economic"], r["fixed_change"], r["economic"], round(r["boxes"]),
+                    round(r["pieces"]), *(round(n) for n in r["mix"]), *r["q"], *r["cycles"]]
+                   for label,r in energy.items()]
+    write_csv(args.out/"energy-sensitivity.csv", energy_headers, energy_rows)
     headers = ["Сценарий", "Результат по расходу, руб.", "Изменение к базе, руб.", "Наборы", "Фигурки"]
     headers += [f"Набор {i+1}, шт." for i in range(I)]
     headers += [f"Закупки масла {t+1}, кг" for t in range(T)] + [f"Циклы {t+1}" for t in range(T)]
@@ -252,7 +295,7 @@ def main():
     bad=build_model(data,dict(SCENARIOS[-1][1]))
     checks=dict(demand=int(np.sum(fix[:X]>bad.high[:X]+1e-7)),resource=int(np.sum(bad.limits @ fix>bad.capacity+1e-7)),purchases=int(np.sum(fix[X:STORE]>bad.high[X:STORE]+1e-7)))
     weighted=data['recipe'][:,0] @ data['recipe'][:,1]
-    result=dict(practical_scenarios=practical,premiums=premiums,standalone=standalone,deliveries=deliveries,supplier_orders=supplier_orders,plans=case,mixes=mixes,needs=needs,ingredient_cash=spend,ingredient_consumed=consumed_cost,ingredient_end=spend-consumed_cost,
+    result=dict(energy_scenarios=energy,practical_scenarios=practical,premiums=premiums,standalone=standalone,deliveries=deliveries,supplier_orders=supplier_orders,plans=case,mixes=mixes,needs=needs,ingredient_cash=spend,ingredient_consumed=consumed_cost,ingredient_end=spend-consumed_cost,
                 fixed_base_adverse_violations=checks,recipe_kg=float(sum(data['recipe'][:,0])),recipe_rub=float(weighted),mass_dough_kg=dough_kg,glazed_pieces=float(glaze_count))
     (args.out/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
     graph_rows=[]
