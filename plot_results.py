@@ -172,6 +172,27 @@ def chart_butter(rows):
     return fig
 
 
+def chart_practical_sensitivity(rows):
+    fig, ax = plt.subplots(figsize=(7.1, 3.25))
+    fig.subplots_adjust(left=.35, right=.985, top=.97, bottom=.22)
+    labels = {"Один дополнительный брикет во II декаде": "Ещё 5 кг масла во II декаде",
+              "Без внутренних квот масла": "Без внутренних квот масла",
+              "Ручная формовка 0,9 мин/шт.": "Ручная формовка, 0,9 мин"}
+    values = [float(row["Результат по расходу, руб."]) / 1000 for row in rows]
+    for i, (row, value) in enumerate(zip(rows, values)):
+        delta = float(row["Изменение к базе, руб."])
+        color = BLUE if abs(delta) < .01 else GREEN if delta > 0 else RUST
+        ax.barh(i, value, height=.54, color=color)
+        ax.annotate(number(value), (value, i), xytext=(4, 0), textcoords="offset points",
+                    va="center", ha="left", fontsize=10)
+    ax.set_yticks(range(len(rows)), [labels.get(r["Сценарий"], r["Сценарий"]) for r in rows], fontsize=11)
+    ax.invert_yaxis()
+    ax.set_xlim(0, max(values)*1.14)
+    ax.set_xlabel("Вклад по расходу сырья, тыс. руб.")
+    ax.grid(axis="x", color="#dce1e4", lw=.65)
+    return fig
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=Path("results"))
@@ -187,7 +208,8 @@ def main():
                          "axes.axisbelow": True, "savefig.facecolor": "white"})
     charts = [("plan", "methods-plan.csv", chart_plan), ("mix", "methods-plan.csv", chart_mix),
               ("capacity", "resources.csv", chart_resources),
-              ("sensitivity", "scenarios.csv", chart_sensitivity), ("butter", "butter.csv", chart_butter)]
+              ("sensitivity", "scenarios.csv", chart_sensitivity), ("butter", "butter.csv", chart_butter),
+              ("practical-sensitivity", "practical-sensitivity.csv", chart_practical_sensitivity)]
     for name, file_name, draw in charts:
         fig = draw(read_rows(args.results, file_name))
         fig.savefig(args.out / f"{name}.png", dpi=300, metadata={"Software": "matplotlib"})

@@ -13,7 +13,6 @@ T, J, I = 3, 2, 6
 X = T * J * I
 VARIABLES = X + 2 * T  # 36 наборов, 3 закупки, 3 вычисляемых остатка
 STORE = X + T
-PACK_GROUP = np.array([0, 0, 1, 1, 2, 3])
 SCENARIOS = [
     ("Базовый", {}),
     ("Поставка во второй декаде позже", {"delay": 0.5}),
@@ -46,18 +45,25 @@ def load_inputs(workbook):
             raise ValueError(f"В листе «Данные» отсутствует число в блоке {ws.cell(row,column).coordinate}.")
         return array
 
+    # Ранние книги без столбца кодов использовали фиксированное соответствие наборам.
+    pack_groups = (np.array([1, 1, 2, 2, 3, 4])
+                   if all(ws.cell(r, 8).value is None for r in range(41, 47))
+                   else block(41, 8, I, 1).ravel())
     inputs = {
         "recipe": block(5, 2, 10, 2),
         "unit": block(22, 2, 2, 1).ravel(),
         "process": block(24, 2, 12, 1).ravel(),
         "holding": block(37, 2, 1, 1).item(),
         "items": block(41, 2, I, 6),
+        "pack_groups": pack_groups,
         "resources": block(50, 2, 11, T),
         "delivery": block(62, 2, J, 1).ravel(),
         "demand": np.stack([block(r,2,I,J).T for r in (68,77,86)]),
         "orders": np.stack([block(r,5,I,J).T for r in (68,77,86)]),
     }
     wb.close()
+    if not np.all(np.isin(inputs["pack_groups"], [1, 2, 3, 4])):
+        raise ValueError("Коды упаковки в Данные!H41:H46 должны быть целыми числами от 1 до 4.")
     return inputs
 
 
@@ -127,7 +133,7 @@ def build_model(data, changes):
         for k, label in enumerate(["Печь, мин", "Труд, мин", "Роспись, мин"]):
             add_limit(t, label, norms[k], resource[k,t])
         for k, label in enumerate(["пакет", "S", "M", "L"]):
-            add_limit(t, "Упаковка "+label, (PACK_GROUP == k).astype(float), resource[7+k,t])
+            add_limit(t, "Упаковка "+label, (data["pack_groups"] == k + 1).astype(float), resource[7+k,t])
         for j in range(J):
             add_limit(t, f"Выдача точки {j+1}, наборов", np.ones(I), resource[5+j,t], point=j)
         # Расход + остаток текущий - закупка - остаток предыдущий = 0.

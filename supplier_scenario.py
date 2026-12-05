@@ -86,6 +86,30 @@ def summary(m,x):
                 procurement=float(m.costs[X:STORE] @ q))
 
 
+def compare_practical_inputs(data, pack):
+    """Повторно решаем практическую задачу, меняя только один вид исходных условий."""
+    scenarios = [
+        ("Базовый пилот", "base"),
+        ("Один дополнительный брикет во II декаде", "extra"),
+        ("Без внутренних квот масла", "unlimited"),
+        ("Ручная формовка 0,9 мин/шт.", "manual"),
+    ]
+    results = {}
+    for label, variant in scenarios:
+        inputs = data
+        if variant == "manual":
+            inputs = {**data, "process": data["process"].copy()}
+            inputs["process"][5] = 0.9
+        model = build_model(inputs, {})
+        if variant == "extra":
+            model.high[X + 1] = (np.floor(model.high[X + 1] / pack) + 1) * pack
+        elif variant == "unlimited":
+            model.high[X:STORE] = np.inf
+        plan = packaged(model, pack, model.costs[STORE - 1])
+        results[label] = summary(model, plan)
+    return results
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workbook",type=Path)
@@ -107,6 +131,14 @@ def main():
             comp.append([name,rule,o['boxes'],o['pieces'],o['z'],o['cash'],o['economic'],o['equity']])
     m=build_model(data,{})
     pack=next(r['inner_pack_mass_kg'] for r in quotes['rows'] if r['id']=='butter')
+    practical = compare_practical_inputs(data, pack)
+    headers = ["Сценарий", "Результат по расходу, руб.", "Изменение к базе, руб.", "Наборы", "Фигурки"]
+    headers += [f"Набор {i+1}, шт." for i in range(I)]
+    headers += [f"Закупки масла {t+1}, кг" for t in range(T)] + [f"Циклы {t+1}" for t in range(T)]
+    base_value = practical["Базовый пилот"]["economic"]
+    rows = [[label, r["economic"], r["economic"] - base_value, round(r["boxes"]), round(r["pieces"]),
+             *(round(n) for n in r["mix"]), *r["q"], *r["cycles"]] for label, r in practical.items()]
+    write_csv(args.out/"practical-sensitivity.csv", headers, rows)
     for rule,v in [('Брикеты и циклы, кассовая цель',0),('Брикеты и циклы, учёт остатков',m.costs[STORE-1])]:
         x=packaged(m,pack,v)
         o=summary(m,x);case["База/"+rule]=o
@@ -220,7 +252,7 @@ def main():
     bad=build_model(data,dict(SCENARIOS[-1][1]))
     checks=dict(demand=int(np.sum(fix[:X]>bad.high[:X]+1e-7)),resource=int(np.sum(bad.limits @ fix>bad.capacity+1e-7)),purchases=int(np.sum(fix[X:STORE]>bad.high[X:STORE]+1e-7)))
     weighted=data['recipe'][:,0] @ data['recipe'][:,1]
-    result=dict(premiums=premiums,standalone=standalone,deliveries=deliveries,supplier_orders=supplier_orders,plans=case,mixes=mixes,needs=needs,ingredient_cash=spend,ingredient_consumed=consumed_cost,ingredient_end=spend-consumed_cost,
+    result=dict(practical_scenarios=practical,premiums=premiums,standalone=standalone,deliveries=deliveries,supplier_orders=supplier_orders,plans=case,mixes=mixes,needs=needs,ingredient_cash=spend,ingredient_consumed=consumed_cost,ingredient_end=spend-consumed_cost,
                 fixed_base_adverse_violations=checks,recipe_kg=float(sum(data['recipe'][:,0])),recipe_rub=float(weighted),mass_dough_kg=dough_kg,glazed_pieces=float(glaze_count))
     (args.out/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
     graph_rows=[]
