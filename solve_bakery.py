@@ -195,7 +195,7 @@ def round_robin(m):
 
 def write_csv(path, columns, rows):
     with path.open("w", encoding="utf-8-sig", newline="") as file:
-        writer = csv.writer(file, delimiter=";")
+        writer = csv.writer(file, delimiter=";", lineterminator="\n")
         writer.writerow(columns)
         for row in rows:
             writer.writerow([f"{float(v):.8f}".rstrip("0").rstrip(".") or "0"
@@ -238,6 +238,23 @@ def main():
         changed = solve(model)
         model.capacity[k] -= delta
         resources.append([name,cap,used,cap-used,-lp.ineqlin.marginals[k],(lp.fun-changed.fun)/delta])
+    # Если даже выпуск по потолку спроса не исчерпывает ресурс, он избыточен при данном спросе.
+    structural=[]
+    for k,name in enumerate(model.names):
+        cap=model.capacity[k]
+        maximum=model.limits[k,:X] @ model.high[:X]
+        used=model.limits[k] @ lp.x
+        structural.append([name,cap,maximum,used,"Да" if maximum<=cap+1e-8 else "Нет"])
+    write_csv(args.out/"resource-check.csv",["Ресурс","Лимит","Максимум по спросу","Расход в ЛП","Спрос сам гарантирует лимит"],structural)
+    supply_sensitivity=[]
+    for t in range(T):
+        marginal=-lp.upper.marginals[X+t]
+        delta=.001
+        model.high[X+t]+=delta
+        changed=solve(model)
+        model.high[X+t]-=delta
+        supply_sensitivity.append([t+1,model.high[X+t],lp.x[X+t],marginal,(lp.fun-changed.fun)/delta])
+    write_csv(args.out/"butter-shadow.csv",["Декада","Лимит масла, кг","Закупка по ЛП, кг","Теневая цена, руб./кг","Проверка +0,001 кг"],supply_sensitivity)
     upper_mask = np.isfinite(model.high)
     dual = (model.capacity @ lp.ineqlin.marginals + model.low @ lp.lower.marginals
             + model.high[upper_mask] @ lp.upper.marginals[upper_mask])

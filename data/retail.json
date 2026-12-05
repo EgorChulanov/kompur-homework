@@ -1,0 +1,92 @@
+{
+  "date": "05.12.2026",
+  "observations": [
+    {
+      "seller": "ВкусВилл",
+      "title": "Зимнее кружево",
+      "unit": "1 пряник с глазурью",
+      "mass_g": 19,
+      "price_rub": 78,
+      "rub_per_100g": 410.53,
+      "url": "https://vkusvill.ru/goods/pryanik-mini-imbirnyy-zimnee-kruzhevo-128009/",
+      "detail": "Фото 3. Один пряник, 19 г."
+    },
+    {
+      "seller": "ВкусВилл",
+      "title": "Зимнее ассорти",
+      "unit": "1 упаковка мини-пряников",
+      "mass_g": 45,
+      "price_rub": 280,
+      "rub_per_100g": 622.22,
+      "url": "https://vkusvill.ru/goods/pryaniki-mini-imbirnye-zimnee-assorti-127501/",
+      "detail": "Фото 2. Масса и цена всей упаковки."
+    },
+    {
+      "seller": "ВкусВилл",
+      "title": "Рождественское ассорти",
+      "unit": "1 банка мини-пряников",
+      "mass_g": 100,
+      "price_rub": 398,
+      "rub_per_100g": 398.0,
+      "url": "https://vkusvill.ru/goods/pryaniki-mini-rozhdestvenskoe-assorti-v-banke-127500/",
+      "detail": "Фото 1. Число 11 на экране означает остаток банок в магазине."
+    },
+    {
+      "seller": "ВкусВилл",
+      "title": "Праздничная коллекция на палочке",
+      "unit": "1 декорированный пряник",
+      "mass_g": 45,
+      "price_rub": 208,
+      "rub_per_100g": 462.22,
+      "url": "https://vkusvill.ru/goods/pryanik-imbir-prazdnichnaya-kollektsiya-na-pal-1-sht-127258/",
+      "detail": "Сопоставим по массе. Палочка и индивидуальное оформление отличаются."
+    },
+    {
+      "seller": "Л. Микушина, Москва",
+      "title": "Заготовка для росписи 8–8,5 см",
+      "unit": "1 пряник без глазури",
+      "mass_g": null,
+      "price_rub": 55,
+      "rub_per_100g": null,
+      "url": "https://www.livemaster.ru/item/57734176-suveniry-i-podarki-pryaniki-zagotovki-dlya-rospisi",
+      "detail": "На заказ. Указан размер, масса не опубликована."
+    },
+    {
+      "seller": "Сладомость, Нахабино",
+      "title": "Имбирный пряник в ассортименте",
+      "unit": "1 пряник без глазури",
+      "mass_g": null,
+      "price_rub": 100,
+      "rub_per_100g": null,
+      "url": "https://sladomost.ru/magazin/product/496514908",
+      "detail": "В каталоге отсутствует в наличии; справочная цена. Масса не указана."
+    },
+    {
+      "seller": "Chaudeau, Москва",
+      "title": "IPNG0016585, новогодний пряник",
+      "unit": "1 подарочный пряник",
+      "mass_g": 45,
+      "price_rub": 350,
+      "rub_per_100g": 777.78,
+      "url": "https://chaudeau.ru/imbirnye-pryaniki-na-novyy-god",
+      "detail": "Кондитерская на заказ. Отличаются оформление и канал продаж."
+    }
+  ],
+  "model": {
+    "raw_g": 45,
+    "yield": 0.9,
+    "plain_g": 40.5,
+    "glazed_g": 49.5,
+    "plain_piece": 70,
+    "glazed_piece": 90,
+    "prices": [
+      420,
+      420,
+      540,
+      540,
+      1080,
+      1620
+    ],
+    "note": "Гипотеза команды для серии наборов. Спрос при этих ценах требует проверки предзаказами."
+  }
+}

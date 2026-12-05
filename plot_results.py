@@ -37,7 +37,7 @@ def annotate_bars(ax, bars):
 def chart_plan(rows):
     matrix = np.zeros((len(ITEMS), len(PERIODS)))
     for row in rows:
-        if row["Вариант"] == "Целый оптимум":
+        if row["Вариант"] == "Брикеты и циклы, учёт остатков":
             matrix[:, int(row["Декада"]) - 1] += [float(row[f"Набор {i}"]) for i in range(1, 7)]
     if not matrix.any() or not np.allclose(matrix, np.rint(matrix)):
         raise ValueError("Для рисунка выпуска необходим целочисленный план.")
@@ -68,14 +68,14 @@ def chart_mix(rows):
     fig, ax = plt.subplots(figsize=(7.1, 3.35))
     fig.subplots_adjust(left=.35, right=.985, bottom=.17, top=.87)
     y = np.arange(len(ITEMS))
-    for j, (label, color, hatch) in enumerate([("Правило кругового приёма", "#b3c4cf", "//"),
-                                              ("Целый оптимум", BLUE, "")]):
+    for j, (label, color, hatch) in enumerate([("Приоритет по марже на минуту печи", "#b3c4cf", "//"),
+                                              ("Целые наборы", BLUE, "")]):
         subset = [r for r in rows if r["Вариант"] == label]
         if len(subset) != 6:
             raise ValueError(f"Для варианта «{label}» нужны обе точки и три декады.")
         values = [sum(float(r[f"Набор {i}"]) for r in subset) for i in range(1, len(ITEMS)+1)]
         bars = ax.barh(y + (j-.5)*.37, values, height=.33, color=color, hatch=hatch,
-                       linewidth=.45, edgecolor="#324d57", label=label)
+                       linewidth=.45, edgecolor="#324d57", label=("Приоритет по марже" if j == 0 else "Целый оптимум"))
         ax.bar_label(bars, labels=[str(round(v)) for v in values], padding=3, fontsize=9.6)
     ax.set_yticks(y, ITEMS, fontsize=10.6)
     ax.invert_yaxis()
@@ -160,8 +160,10 @@ def chart_butter(rows):
         ax.annotate(number(value), (pos, value), xytext=(4, 5), textcoords="offset points",
                     ha="left", fontsize=10, color=RUST)
     ax.set_xticks(x, PERIODS)
-    ax.set_ylim(-.35, 22.1)
-    ax.set_yticks([0, 5, 10, 15, 20])
+    highest = max(stocks + [float(row["Закупка, кг"]) for series in groups.values() for row in series])
+    upper = 5 * np.ceil(max(5.0, highest*1.12)/5)
+    ax.set_ylim(-upper*.015, upper)
+    ax.set_yticks(np.arange(0, upper+1, 5))
     ax.set_ylabel("Масло, кг")
     handles, labels = ax.get_legend_handles_labels()
     order = [labels.index(k) for k in ("Закупка в базовом плане", "Закупка при задержке", "Остаток при задержке")]
@@ -183,7 +185,7 @@ def main():
                          "axes.spines.left": False, "axes.spines.bottom": False,
                          "axes.labelcolor": "#171717", "xtick.major.size": 0, "ytick.major.size": 0,
                          "axes.axisbelow": True, "savefig.facecolor": "white"})
-    charts = [("plan", "plan.csv", chart_plan), ("mix", "plan.csv", chart_mix),
+    charts = [("plan", "methods-plan.csv", chart_plan), ("mix", "methods-plan.csv", chart_mix),
               ("capacity", "resources.csv", chart_resources),
               ("sensitivity", "scenarios.csv", chart_sensitivity), ("butter", "butter.csv", chart_butter)]
     for name, file_name, draw in charts:
