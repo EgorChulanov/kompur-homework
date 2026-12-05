@@ -1,5 +1,5 @@
 {
-  "date": "05.12.2026",
+  "date": "06.12.2026",
   "observations": [
     {
       "seller": "ВкусВилл",
@@ -9,7 +9,8 @@
       "price_rub": 78,
       "rub_per_100g": 410.53,
       "url": "https://vkusvill.ru/goods/pryanik-mini-imbirnyy-zimnee-kruzhevo-128009/",
-      "detail": "Фото 3. Один пряник, 19 г."
+      "detail": "Фото 3. Один пряник, 19 г.",
+      "observed_date": "2026-12-05"
     },
     {
       "seller": "ВкусВилл",
@@ -19,7 +20,8 @@
       "price_rub": 280,
       "rub_per_100g": 622.22,
       "url": "https://vkusvill.ru/goods/pryaniki-mini-imbirnye-zimnee-assorti-127501/",
-      "detail": "Фото 2. Масса и цена всей упаковки."
+      "detail": "Фото 2. Масса и цена всей упаковки.",
+      "observed_date": "2026-12-05"
     },
     {
       "seller": "ВкусВилл",
@@ -29,7 +31,8 @@
       "price_rub": 398,
       "rub_per_100g": 398.0,
       "url": "https://vkusvill.ru/goods/pryaniki-mini-rozhdestvenskoe-assorti-v-banke-127500/",
-      "detail": "Фото 1. Число 11 на экране означает остаток банок в магазине."
+      "detail": "Фото 1. Число 11 на экране означает остаток банок в магазине.",
+      "observed_date": "2026-12-05"
     },
     {
       "seller": "ВкусВилл",
@@ -39,7 +42,8 @@
       "price_rub": 208,
       "rub_per_100g": 462.22,
       "url": "https://vkusvill.ru/goods/pryanik-imbir-prazdnichnaya-kollektsiya-na-pal-1-sht-127258/",
-      "detail": "Сопоставим по массе. Палочка и индивидуальное оформление отличаются."
+      "detail": "Сопоставим по массе. Палочка и индивидуальное оформление отличаются.",
+      "observed_date": "2026-12-05"
     },
     {
       "seller": "Л. Микушина, Москва",
@@ -49,7 +53,12 @@
       "price_rub": 55,
       "rub_per_100g": null,
       "url": "https://www.livemaster.ru/item/57734176-suveniry-i-podarki-pryaniki-zagotovki-dlya-rospisi",
-      "detail": "На заказ. Указан размер, масса не опубликована."
+      "detail": "Из описания продавца. Цена за одну заготовку при заказе от 10 шт. Сопоставление по размеру. Масса не указана.",
+      "observed_date": "2026-12-06",
+      "size_cm": [
+        8,
+        8.5
+      ]
     },
     {
       "seller": "Сладомость, Нахабино",
@@ -59,7 +68,8 @@
       "price_rub": 100,
       "rub_per_100g": null,
       "url": "https://sladomost.ru/magazin/product/496514908",
-      "detail": "В каталоге отсутствует в наличии; справочная цена. Масса не указана."
+      "detail": "В каталоге отсутствует в наличии; справочная цена. Масса не указана.",
+      "observed_date": "2026-12-05"
     },
     {
       "seller": "Chaudeau, Москва",
@@ -69,7 +79,49 @@
       "price_rub": 350,
       "rub_per_100g": 777.78,
       "url": "https://chaudeau.ru/imbirnye-pryaniki-na-novyy-god",
-      "detail": "Кондитерская на заказ. Отличаются оформление и канал продаж."
+      "detail": "Кондитерская на заказ. Отличаются оформление и канал продаж.",
+      "observed_date": "2026-12-05"
+    },
+    {
+      "seller": "Л. Микушина, Москва",
+      "title": "Заготовка для росписи 9–9,5 см",
+      "unit": "1 пряник без глазури",
+      "mass_g": null,
+      "price_rub": 65,
+      "rub_per_100g": null,
+      "url": "https://www.livemaster.ru/item/57734176-suveniry-i-podarki-pryaniki-zagotovki-dlya-rospisi",
+      "detail": "Из описания продавца. Цена за одну заготовку при заказе от 10 шт. Сопоставление по размеру. Масса не указана.",
+      "observed_date": "2026-12-06",
+      "size_cm": [
+        9,
+        9.5
+      ]
+    },
+    {
+      "seller": "Л. Микушина, Москва",
+      "title": "Заготовка для росписи 10 см",
+      "unit": "1 пряник без глазури",
+      "mass_g": null,
+      "price_rub": 70,
+      "rub_per_100g": null,
+      "url": "https://www.livemaster.ru/item/57734176-suveniry-i-podarki-pryaniki-zagotovki-dlya-rospisi",
+      "detail": "Из описания продавца. Цена за одну заготовку при заказе от 10 шт. Сопоставление по размеру. Масса не указана.",
+      "observed_date": "2026-12-06",
+      "size_cm": [
+        10,
+        10
+      ]
+    },
+    {
+      "seller": "French Bakery SeDelice, Москва",
+      "title": "Имбирное печенье «Подарочная ёлка»",
+      "unit": "1 фигурное печенье с отделкой",
+      "mass_g": 156,
+      "price_rub": 300,
+      "rub_per_100g": 192.31,
+      "url": "https://frenchbakery-delivery.ru/menu/letnyaya_palitra_vkusov/imbirnoe_pechene_podarochnaya_yolka",
+      "detail": "В меню доставки указаны масса одного крупного изделия и цена за него. В модели расписная фигурка весит 49,5 г. Разница в размерах и отделке ограничивает сопоставимость.",
+      "observed_date": "2026-12-06"
     }
   ],
   "model": {
@@ -88,5 +140,29 @@
       1620
     ],
     "note": "Гипотеза команды для серии наборов. Спрос при этих ценах требует проверки предзаказами."
+  },
+  "market_context": {
+    "store_formats": {
+      "vendor": "French Bakery SeDelice",
+      "addresses": [
+        "Москва, Арбат, 30/3с1",
+        "Москва, ЖК «Волжский парк», 1-й Грайвороновский проезд, 7Ак3"
+      ],
+      "source": "https://frenchbakery.ru/addresses",
+      "accessed": "2026-12-06",
+      "applies_to": "Примеры центральной и жилой городской локации. Объёмы спроса и движение товара в модели задаются командой."
+    },
+    "seasonality": {
+      "vendor": "АШАН Ритейл Россия",
+      "publication_date": "2024-11-12",
+      "accessed": "2026-12-06",
+      "source": "https://www.auchan.ru/storage/infopage_bGAVIlKK/kollekciastm151124.pdf",
+      "report_page": 1,
+      "category": "Имбирные пряники",
+      "comparison": "продажи в последнюю неделю до Нового года к продажам за месяц до праздника",
+      "growth_percent": 1300,
+      "sales_ratio": 14,
+      "applies_to": "Исторический ориентир направления спроса. Коэффициенты учебного пилота 0,8 / 1,4 / 2,4 заданы отдельно."
+    }
   }
 }
