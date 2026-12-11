@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.optimize import Bounds, LinearConstraint, milp
+from named_scenarios import export
 
-from solve_bakery import X, I, T, J, STORE, SCENARIOS, build_model, load_inputs, solve, verify, round_robin, write_csv
+from procurement import calendar, lot_size, validate_inputs, ORDER_COLUMNS, DELIVERY_COLUMNS, INGREDIENT_COLUMNS
+from solve_bakery import packaged, summary, X, I, T, J, STORE, SCENARIOS, build_model, load_inputs, solve, verify, round_robin, write_csv
 
 
 def priority(m):
@@ -32,58 +33,6 @@ def priority(m):
                 x=y
     verify(m,x,m.costs @ x)
     return x
-
-
-def packaged(m, pack_kg, closing_price):
-    """Целые наборы, брикеты и циклы. Результат начисления включает оценку конечного запаса."""
-    n=len(m.costs)
-    scale=np.ones(n)
-    scale[X:STORE]=pack_kg
-    costs=m.costs.copy()
-    costs[STORE+T-1]-=closing_price
-    # Для каждого набора отменяем пропорциональную оценку цикла и начисляем фактические загрузки.
-    costs[:X] -= np.tile(m.cookies/m.cycle_capacity*m.cycle_energy,T*J)
-    objective=np.r_[costs*scale,np.full(T,m.cycle_energy)]
-    oven=np.zeros((T,n+T))
-    for t in range(T):
-        oven[t,:X].reshape(T,J,I)[t]=m.cookies
-        oven[t,n+t]=-m.cycle_capacity
-    limits=np.pad(m.limits*scale,((0,0),(0,T)))
-    balances=np.pad(m.balances*scale,((0,0),(0,T)))
-    r=milp(objective, integrality=np.r_[np.ones(STORE),np.zeros(T),np.ones(T)],
-           bounds=Bounds(np.r_[m.low/scale,np.zeros(T)],np.r_[m.high/scale,np.floor(m.oven_minutes/m.cycle_minutes)]),
-           constraints=[LinearConstraint(limits,-np.inf,m.capacity),LinearConstraint(balances,0,0),
-                        LinearConstraint(oven,-np.inf,0)],options={"mip_rel_gap":0.0})
-    if not r.success:
-        raise RuntimeError(r.message)
-    x=r.x[:n]*scale
-    verify(m,x,m.costs @ x)
-    if np.max(abs(r.x[:STORE]-np.rint(r.x[:STORE])))>1e-6 or np.max(abs(r.x[n:]-np.rint(r.x[n:])))>1e-6:
-        raise ArithmeticError("Нарушена целочисленность практического плана.")
-    output=summary(m,x)
-    if abs(output["economic"]+r.fun) > 1e-5 and closing_price:
-        raise ArithmeticError("Конечный запас учтён неверно.")
-    if abs(output["cash"]+r.fun) > 1e-5 and not closing_price:
-        raise ArithmeticError("Не сходится кассовая цель.")
-    return x
-
-
-def summary(m,x):
-    boxes=x[:X].reshape(T,J,I)
-    pieces=boxes.sum(axis=1) @ m.cookies
-    q=x[X:STORE]
-    s=x[STORE:]
-    cycle=np.ceil(pieces/m.cycle_capacity-1e-9)
-    correction=(cycle-pieces/m.cycle_capacity).sum()*m.cycle_energy
-    model_z=float(-m.costs @ x)
-    cash=model_z-correction
-    return dict(z=model_z,cash=cash,economic=cash+s[-1]*m.costs[STORE-1],
-                equity=s[-1]*m.costs[STORE-1],cycle_extra=float(correction),
-                boxes=float(boxes.sum()),pieces=float(pieces.sum()),mix=boxes.sum(axis=(0,1)).tolist(),
-                by_period=boxes.sum(axis=1).tolist(),by_branch=boxes.tolist(),q=q.tolist(),stock=s.tolist(),
-                butter_use=(boxes.sum(axis=1)@m.butter_per_set).tolist(),cycles=np.rint(cycle).astype(int).tolist(),
-                oven_minutes=(cycle*m.cycle_minutes).tolist(),holding=float(m.costs[STORE:] @ s),
-                procurement=float(m.costs[X:STORE] @ q))
 
 
 def compare_practical_inputs(data, pack):
@@ -147,6 +96,7 @@ def main():
     args.out.mkdir(exist_ok=True,parents=True)
     data=load_inputs(args.workbook)
     quotes=json.loads(args.quotes.read_text())
+    validate_inputs(data, quotes)
     case={}
     comp=[]
     cols=["Условия","Метод","Наборы","Фигурки","Доход по нормативным циклам, руб.","Кассовый результат (масло и полные циклы), руб.","Результат по расходу масла с целыми циклами, руб.","Оценка остатка масла, руб."]
@@ -158,7 +108,7 @@ def main():
             o=summary(m,x);case[name+"/"+rule]=o
             comp.append([name,rule,o['boxes'],o['pieces'],o['z'],o['cash'],o['economic'],o['equity']])
     m=build_model(data,{})
-    pack=next(r['inner_pack_mass_kg'] for r in quotes['rows'] if r['id']=='butter')
+    pack=lot_size(next(r for r in quotes['rows'] if r['id']=='butter'))
     practical = compare_practical_inputs(data, pack)
     energy = {}
     if "energy_reference" in quotes:
@@ -211,85 +161,15 @@ def main():
     pieces=mix @ m.cookies
     dough_kg=mix @ (data['items'][:,:2] @ data['unit'])/1000
     glaze_count=(mix*data['items'][:,2]) @ m.cookies
-    used=dough_kg*data['recipe'][:,0]/sum(data['recipe'][:,0])
-    rowlist=quotes['rows']
-    needs=[];spend=0;consumed_cost=0
-    for i,r in enumerate(rowlist):
-        id=r['id']
-        if i<10:need=used[i]
-        elif id=='powder':need=glaze_count*data['process'][7]/1000
-        elif id=='lemon':need=glaze_count*data['process'][9]/r['model_unit_price_rub']
-        elif id=='sprinkle':need=glaze_count*data['process'][10]/1000
-        else: raise ValueError(id)
-        if id=='eggs': need=need/.018
-        unit=r['model_unit'];price=r['model_unit_price_rub']
-        lot=r['minimum_order_rub']/price
-        count=int(np.ceil(need/lot-1e-9))
-        # Оплата и остаток масла определяются фактическим календарём закупок.
-        if id=='butter': count=round(sum(o['q'])/lot)
-        buy=count*lot
-        needs.append([r['item'],unit,need,price,lot,count,buy,buy-need,buy*price,need*price])
-        spend+=buy*price;consumed_cost+=need*price
-    write_csv(args.out/'ingredients.csv',['Сырьё','Ед.','Расход','Цена за ед., руб.','Минимальная партия, ед.','Партий','Закуплено, ед.','Остаток, ед.','Оплатить, руб.','Стоимость расхода, руб.'],needs)
-    # Склад начинается с нуля. Для каждого сырья докупаем минимальные целые партии
-    # ровно в декаде потребности. Масло следует оптимальному календарю.
-    balances=np.zeros(len(rowlist))
-    supplier_orders=[]
-    deliveries=[]
-    period_mix=np.array(o["by_period"])
-    for t,baskets in enumerate(period_mix):
-        raw_kg=baskets @ (data["items"][:,:2] @ data["unit"])/1000
-        decorated=(baskets*data["items"][:,2]) @ m.cookies
-        per_period=np.r_[raw_kg*data["recipe"][:,0]/sum(data["recipe"][:,0]),
-                         decorated*data["process"][7]/1000,
-                         decorated*data["process"][9]/rowlist[11]["model_unit_price_rub"],
-                         decorated*data["process"][10]/1000]
-        per_period[4]/=.018
-        total=0.0
-        for k,r in enumerate(rowlist):
-            price=r["model_unit_price_rub"]
-            lot=r["minimum_order_rub"]/price
-            count=max(0,int(np.ceil((per_period[k]-balances[k])/lot-1e-9)))
-            if r["id"]=="butter":
-                count=round(o["q"][t]/lot)
-            bought=count*lot
-            opening=balances[k]
-            balances[k]+=bought-per_period[k]
-            if balances[k]<-1e-7:
-                raise ArithmeticError("Отрицательный остаток после комплектования.")
-            amount=bought*price
-            total+=amount
-            supplier_orders.append([t+1,r["item"],r["model_unit"],opening,per_period[k],count,bought,balances[k],amount])
-        minimum=quotes["terms"]["minimum_for_delivery_rub"]
-        deliveries.append([t+1,total,minimum,max(0,minimum-total)])
-    if not np.isclose(sum(row[1] for row in deliveries),spend,rtol=0,atol=.01):
-        raise ArithmeticError("Не сходятся помесячная ведомость и сумма заявок.")
-    write_csv(args.out/"orders.csv",["Декада","Сырьё","Ед.","Остаток на начало","Расход","Партий","Заказ","Конечный запас","К оплате, руб."],supplier_orders)
-    write_csv(args.out/"delivery.csv",["Декада","Заявка на сырьё, руб.","Минимум для доставки, руб.","Требуется добавить из закупки сети, руб."],deliveries)
-    # Для самостоятельных доставок переносим один ведёрный лот мёда из III декады во II.
-    # Число партий и итоговая стоимость месяца остаются прежними.
-    honey=next(r for r in rowlist if r["id"]=="honey")
-    independent=[row.copy() for row in supplier_orders]
-    third_honey=next(r for r in independent if r[0]==3 and r[1]==honey["item"])
-    transfer=(deliveries[1][3]>0 and third_honey[5]>=1
-              and deliveries[2][1]-honey["minimum_order_rub"]>=deliveries[2][2])
-    for row in independent:
-        if not transfer or row[1]!=honey["item"] or row[0]==1:
-            continue
-        amount=honey["minimum_order_rub"]
-        quantity=amount/honey["model_unit_price_rub"]
-        if row[0]==2:
-            row[5]+=1;row[6]+=quantity;row[7]+=quantity;row[8]+=amount
-        else:
-            row[3]+=quantity;row[5]-=1;row[6]-=quantity;row[8]-=amount
-    standalone=[]
-    for t,p in enumerate(deliveries,1):
-        total=sum(v[8] for v in independent if v[0]==t)
-        standalone.append([t,total,p[2],max(0,p[2]-total)])
-    assert all(r[5]>=0 and abs(r[3]+r[6]-r[4]-r[7])<1e-6 for r in independent)
-    assert np.isclose(sum(row[1] for row in standalone),spend,atol=.01,rtol=0)
-    write_csv(args.out/"orders-standalone.csv",["Декада","Сырьё","Ед.","Остаток на начало","Расход","Партий","Заказ","Конечный запас","К оплате, руб."],independent)
-    write_csv(args.out/"delivery-standalone.csv",["Декада","Заявка на сырьё, руб.","Минимум для доставки, руб.","Требуется добавить из закупки сети, руб."],standalone)
+    raw = calendar(data,quotes,o)
+    needs, spend, consumed_cost = raw["ingredients"], raw["ingredient_cash"], raw["ingredient_consumed"]
+    standalone, deliveries = raw["delivery"], raw["baseline_delivery"]
+    supplier_orders = raw["baseline_orders"]
+    write_csv(args.out/"ingredients.csv", INGREDIENT_COLUMNS, needs)
+    write_csv(args.out/"orders.csv", ORDER_COLUMNS, supplier_orders)
+    write_csv(args.out/"orders-standalone.csv", ORDER_COLUMNS, raw["orders"])
+    write_csv(args.out/"delivery.csv", DELIVERY_COLUMNS, deliveries)
+    write_csv(args.out/"delivery-standalone.csv", DELIVERY_COLUMNS, standalone)
     base_int=case['База/Целые наборы']
     fix=np.r_[np.array(base_int['by_branch']).ravel(),base_int['q'],base_int['stock']]
     bad=build_model(data,dict(SCENARIOS[-1][1]))
@@ -304,6 +184,8 @@ def main():
             for j,point in enumerate(period,1):
                 graph_rows.append([rule,t,j,*point])
     write_csv(args.out/"methods-plan.csv",["Вариант","Декада","Точка",*[f"Набор {i+1}" for i in range(I)]],graph_rows)
-    print(f"Практический план: {o['boxes']:.0f} наборов, {pieces:.0f} фигурок, кассовый результат {o['cash']:.2f} руб., по расходу масла {o['economic']:.2f} руб.")
+    if "energy_reference" in quotes:
+        export(data,quotes,args.out)
+    print(f"Сопоставительный ускоренный план: выпуск {o['boxes']:.0f}, фигурок {pieces:.0f}. Вклад по расходу {o['economic']:.2f} руб., после оплаты всех партий сырья {raw['cash_all_ingredients']:.2f} руб.")
 if __name__=='__main__':
     main()

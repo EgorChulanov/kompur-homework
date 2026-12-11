@@ -61,6 +61,17 @@ def load_inputs(workbook):
         "demand": np.stack([block(r,2,I,J).T for r in (68,77,86)]),
         "orders": np.stack([block(r,5,I,J).T for r in (68,77,86)]),
     }
+    # В полной книге эти параметры можно редактировать. Ранние версии
+    # содержат только расчётную ставку сока в рублях на фигурку.
+    for row,key in [(94,"lemon_ml"),(95,"yolk_kg"),(96,"manual_forming"),
+                    (97,"electricity_tariff"),(98,"cycle_kwh"),(99,"manual_cycle")]:
+        if ws.cell(row, 2).value is not None:
+            inputs[key] = block(row, 2, 1, 1).item()
+    if "Поставщики" in wb.sheetnames:
+        supplier = wb["Поставщики"]
+        if supplier["H3"].data_type == "n" and supplier["H3"].value is not None:
+            inputs["supplier_lots"] = np.array([supplier.cell(r, 8).value for r in range(3,16)], dtype=float)
+            inputs["supplier_prices"] = np.array([supplier.cell(r, 4).value for r in range(3,16)], dtype=float)
     wb.close()
     if not np.all(np.isin(inputs["pack_groups"], [1, 2, 3, 4])):
         raise ValueError("Коды упаковки в Данные!H41:H46 должны быть целыми числами от 1 до 4.")
@@ -175,6 +186,62 @@ def verify(m, x, cost):
         raise ArithmeticError("Нарушена допустимость плана или не сходится целевая функция.")
 
 
+def packaged(m, pack_kg, closing_price, *, diagnostics=None):
+    """Целые наборы, брикеты и циклы. Результат начисления включает оценку конечного запаса."""
+    n=len(m.costs)
+    scale=np.ones(n)
+    scale[X:STORE]=pack_kg
+    costs=m.costs.copy()
+    costs[STORE+T-1]-=closing_price
+    # Для каждого набора отменяем пропорциональную оценку цикла и начисляем фактические загрузки.
+    costs[:X] -= np.tile(m.cookies/m.cycle_capacity*m.cycle_energy,T*J)
+    objective=np.r_[costs*scale,np.full(T,m.cycle_energy)]
+    oven=np.zeros((T,n+T))
+    for t in range(T):
+        oven[t,:X].reshape(T,J,I)[t]=m.cookies
+        oven[t,n+t]=-m.cycle_capacity
+    limits=np.pad(m.limits*scale,((0,0),(0,T)))
+    balances=np.pad(m.balances*scale,((0,0),(0,T)))
+    r=milp(objective, integrality=np.r_[np.ones(STORE),np.zeros(T),np.ones(T)],
+           bounds=Bounds(np.r_[m.low/scale,np.zeros(T)],np.r_[m.high/scale,np.floor(m.oven_minutes/m.cycle_minutes)]),
+           constraints=[LinearConstraint(limits,-np.inf,m.capacity),LinearConstraint(balances,0,0),
+                        LinearConstraint(oven,-np.inf,0)],options={"mip_rel_gap":0.0})
+    if not r.success:
+        raise RuntimeError(r.message)
+    if diagnostics is not None:
+        diagnostics.update(success=bool(r.success), status=int(r.status), message=r.message,
+                           mip_gap=float(r.mip_gap), upper_bound=float(-r.mip_dual_bound),
+                           nodes=int(r.mip_node_count))
+    x=r.x[:n]*scale
+    verify(m,x,m.costs @ x)
+    if np.max(abs(r.x[:STORE]-np.rint(r.x[:STORE])))>1e-6 or np.max(abs(r.x[n:]-np.rint(r.x[n:])))>1e-6:
+        raise ArithmeticError("Нарушена целочисленность практического плана.")
+    output=summary(m,x)
+    if abs(output["economic"]+r.fun) > 1e-5 and closing_price:
+        raise ArithmeticError("Конечный запас учтён неверно.")
+    if abs(output["cash"]+r.fun) > 1e-5 and not closing_price:
+        raise ArithmeticError("Не сходится кассовая цель.")
+    return x
+
+
+def summary(m,x):
+    boxes=x[:X].reshape(T,J,I)
+    pieces=boxes.sum(axis=1) @ m.cookies
+    q=x[X:STORE]
+    s=x[STORE:]
+    cycle=np.ceil(pieces/m.cycle_capacity-1e-9)
+    correction=(cycle-pieces/m.cycle_capacity).sum()*m.cycle_energy
+    model_z=float(-m.costs @ x)
+    cash=model_z-correction
+    return dict(z=model_z,cash=cash,economic=cash+s[-1]*m.costs[STORE-1],
+                equity=s[-1]*m.costs[STORE-1],cycle_extra=float(correction),
+                boxes=float(boxes.sum()),pieces=float(pieces.sum()),mix=boxes.sum(axis=(0,1)).tolist(),
+                by_period=boxes.sum(axis=1).tolist(),by_branch=boxes.tolist(),q=q.tolist(),stock=s.tolist(),
+                butter_use=(boxes.sum(axis=1)@m.butter_per_set).tolist(),cycles=np.rint(cycle).astype(int).tolist(),
+                oven_minutes=(cycle*m.cycle_minutes).tolist(),holding=float(m.costs[STORE:] @ s),
+                procurement=float(m.costs[X:STORE] @ q))
+
+
 def round_robin(m):
     # Внутри декады перебираем точки и виды по порядку, добавляя один набор.
     # Для этого правила покупка масла покрывает расход своей декады, без переноса.
@@ -204,7 +271,7 @@ def write_csv(path, columns, rows):
         writer = csv.writer(file, delimiter=";", lineterminator="\n")
         writer.writerow(columns)
         for row in rows:
-            writer.writerow([f"{float(v):.8f}".rstrip("0").rstrip(".") or "0"
+            writer.writerow([f"{(0 if abs(v) < 0.000000005 else v):.8f}".rstrip("0").rstrip(".") or "0"
                              if isinstance(v,(float,np.floating)) else v for v in row])
 
 

@@ -1,6 +1,7 @@
 """Построение рисунков по таблицам solve_bakery.py."""
 import argparse
 import csv
+import json
 from pathlib import Path
 
 import matplotlib
@@ -39,6 +40,10 @@ def chart_plan(rows):
     for row in rows:
         if row["Вариант"] == "Брикеты и циклы, учёт остатков":
             matrix[:, int(row["Декада"]) - 1] += [float(row[f"Набор {i}"]) for i in range(1, 7)]
+    return plot_matrix(matrix)
+
+
+def plot_matrix(matrix):
     if not matrix.any() or not np.allclose(matrix, np.rint(matrix)):
         raise ValueError("Для рисунка выпуска необходим целочисленный план.")
     fig, ax = plt.subplots(figsize=(7.1, 3.42))
@@ -213,6 +218,12 @@ def main():
     for name, file_name, draw in charts:
         fig = draw(read_rows(args.results, file_name))
         fig.savefig(args.out / f"{name}.png", dpi=300, metadata={"Software": "matplotlib"})
+        plt.close(fig)
+    named = args.results / "named-scenarios.json"
+    if named.exists():
+        manual = json.loads(named.read_text())["manual"]
+        fig = plot_matrix(np.array(manual["by_period"]).T)
+        fig.savefig(args.out / "manual-plan.png", dpi=300, metadata={"Software": "matplotlib"})
         plt.close(fig)
     print(f"Графики сохранены в {args.out}. Шрифт: {family}.")
 
